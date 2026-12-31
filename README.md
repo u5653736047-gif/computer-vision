@@ -2,6 +2,26 @@
 
 Licensed under the [MIT License](LICENSE).
 
+## 数据预处理
+
+预处理脚本位于 `preprocess/`，分三部分：`common/`（路径、清单、读图、视野掩码、血管图、几何参数与输出规范）、`traditional/`（传统特征管线的确定性预处理）、`dl/`（深度学习管线的离线缓存与训练集统计）。设计说明见 `数据预处理方案.md`。
+
+运行环境：需要 numpy、Pillow、OpenCV 的 Python；本机使用 `../.venv/Scripts/python.exe`（系统默认 `python` 未安装 cv2）。以下命令在 `大作业/` 目录下执行：
+
+```
+../.venv/Scripts/python.exe preprocess/common/manifest.py          # 生成 manifest.csv 与 splits.json
+../.venv/Scripts/python.exe preprocess/common/audit.py             # 核对清单与数据一致性，写 audit.json
+../.venv/Scripts/python.exe preprocess/traditional/01_prepare_keypoint.py   # 关键点类：绿通道 + CLAHE，长边默认 1024
+../.venv/Scripts/python.exe preprocess/traditional/02_prepare_global.py --mode green_clahe   # 全局类：green_raw / green_clahe / green_zscore，默认 384
+../.venv/Scripts/python.exe preprocess/dl/01_build_cache.py --image-size 512   # 离线缓存，--image-size 必填
+../.venv/Scripts/python.exe preprocess/dl/02_compute_stats.py --image-size 512 # 仅训练集统计，写 stats.json
+```
+
+- 常用参数：`--dataset FIRE|Vistel`、`--source-split reference|test`、`--limit N`（只跑前 N 张），其余见各脚本 `--help`。
+- 产物全部写入 `dataset/processed/`（被 git 忽略）；同名输出目录参数不一致会报错，不覆盖。
+- `stats.json` 默认是 FIRE + Vistel 混合训练集统计；只训练单数据集时加 `--dataset`，会写入 `stats_<dataset>.json`。
+- 尚未实现：在线数据增强 `preprocess/dl/03_augment.py`，以及 `02_prepare_global.py` 的 LAB/HSV 模式；标注解析、坐标换算与评测由算法组负责。
+
 ## 数据集目录结构
 
 数据集只存在于本地，`dataset/` 被 `.gitignore` 整体忽略，不进版本库；输入目录保持原样只读，预处理产物只写 `dataset/processed/`（可删可重建）。完整约定见 `数据预处理方案.md` 第 2 节，路径自检可用 `python preprocess/common/paths.py`。
@@ -38,7 +58,7 @@ dataset/                                   # DATASET_ROOT，本地目录，不�
    │     └─ size<训练尺寸>/                # 如 size512、size768，各自独立不覆盖
    │        ├─ FIRE/<image_id>.npz
    │        ├─ Vistel/<image_id>.npz
-   │        ├─ params.json                 # 缓存参数：尺寸、边距、CLAHE、插值、坐标映射
+   │        ├─ params.json                 # 缓存参数：尺寸、边距、CLAHE、插值、几何参数
    │        └─ stats.json                  # 只用 train 统计的均值/方差（在线阶段写回）
    └─ traditional/
       ├─ keypoint/
@@ -47,7 +67,7 @@ dataset/                                   # DATASET_ROOT，本地目录，不�
       │     └─ <dataset>/<split>/          # 如 FIRE/reference
       │        ├─ images/<image_id>.png    # 预处理图
       │        ├─ masks/<image_id>.png     # fov_mask
-      │        └─ meta/<image_id>.json     # 原图尺寸、bbox、scale、crop（坐标映射）
+      │        └─ meta/<image_id>.json     # 原图尺寸、bbox、scale、crop（几何参数）
       └─ global/
          └─ <variant>/ …
 ```
