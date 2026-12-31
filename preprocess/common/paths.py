@@ -1,9 +1,9 @@
-"""Dataset layout and path resolution for the fundus preprocessing pipeline.
+"""眼底预处理管线的数据集目录结构与路径解析。
 
-The dataset is local only and never committed (.gitignore excludes /dataset/).
-Paths are resolved from this file's location, optionally overridden by the
-FUNDUS_DATASET_ROOT environment variable or --dataset-root, so the code works
-from any working directory and after the dataset folder moves to another place.
+数据集只存在于本地，不提交到版本库（.gitignore 忽略 /dataset/）。
+路径从本文件所在位置推导，可用环境变量 FUNDUS_DATASET_ROOT 或
+--dataset-root 覆盖，因此无论当前工作目录在哪、数据集文件夹搬到何处，
+代码都能正常工作。
 """
 
 from __future__ import annotations
@@ -25,8 +25,8 @@ FIRE_MASK_REL = "origin_dataset/FIRE/Masks/mask.png"
 FIRE_CONTROL_POINTS_DIR_REL = "origin_dataset/FIRE/Ground Truth"
 ODFOVEA_REL = "origin_dataset/vistel_staff_fundus/odfovea.json"
 
-# Only inputs the preprocessing pipeline actually reads are required; the rest of
-# origin_dataset (raw Images, ImageData_mask, ImageData_mask_vesselseg) may be absent.
+# 只要求预处理流程真正会读取的输入；origin_dataset 的其余部分
+#（原始 Images、ImageData_mask、ImageData_mask_vesselseg）可以不存在。
 EXPECTED_INPUT_DIRS = (
     "FIRE/reference",
     "FIRE/test",
@@ -43,11 +43,11 @@ EXPECTED_INPUT_FILES = (
 
 
 class DatasetLayoutError(RuntimeError):
-    """Raised when the local dataset does not match the expected layout."""
+    """本地数据集与预期目录结构不一致时抛出。"""
 
 
 def resolve_dataset_root(override: str | os.PathLike[str] | None = None) -> Path:
-    """Resolve the dataset root: explicit override > env var > repo_root/dataset."""
+    """解析数据集根目录：显式参数 > 环境变量 > 仓库根目录/dataset。"""
     if override is not None and str(override).strip():
         return Path(override).expanduser().resolve()
     env_value = os.environ.get(DATASET_ROOT_ENV, "").strip()
@@ -57,26 +57,26 @@ def resolve_dataset_root(override: str | os.PathLike[str] | None = None) -> Path
 
 
 def fire_image_rel(split: str, image_id: str) -> str:
-    """Dataset-root-relative POSIX path of a FIRE split image."""
+    """FIRE 划分图像相对数据集根目录的 POSIX 路径。"""
     if split not in FIRE_SPLITS:
         raise ValueError(f"FIRE split must be one of {FIRE_SPLITS}, got {split!r}")
     return f"FIRE/{split}/{image_id}.jpg"
 
 
 def fire_control_points_rel(pair_id: str) -> str:
-    """Dataset-root-relative POSIX path of the control points of one FIRE pair."""
+    """FIRE 某一图像对控制点文件相对数据集根目录的 POSIX 路径。"""
     return f"{FIRE_CONTROL_POINTS_DIR_REL}/control_points_{pair_id}_1_2.txt"
 
 
 def vistel_image_rel(split: str, image_id: str) -> str:
-    """Dataset-root-relative POSIX path of a Vistel split colour image."""
+    """Vistel 划分彩照相对数据集根目录的 POSIX 路径。"""
     if split not in VISTEL_VESSEL_DIRS:
         raise ValueError(f"Vistel split must be one of {tuple(VISTEL_VESSEL_DIRS)}, got {split!r}")
     return f"Vistel/{split}/{image_id}.jpg"
 
 
 def vistel_vessel_rel(split: str, image_id: str) -> str:
-    """Dataset-root-relative POSIX path of the matching Vistel vessel map."""
+    """Vistel 对应血管图相对数据集根目录的 POSIX 路径。"""
     if split not in VISTEL_VESSEL_DIRS:
         raise ValueError(f"Vistel split must be one of {tuple(VISTEL_VESSEL_DIRS)}, got {split!r}")
     return f"Vistel/{VISTEL_VESSEL_DIRS[split]}/{image_id}.png"
@@ -84,7 +84,7 @@ def vistel_vessel_rel(split: str, image_id: str) -> str:
 
 @dataclass(frozen=True)
 class DatasetLayout:
-    """Typed access to every input and output path of the preprocessing code."""
+    """预处理代码全部输入与输出路径的类型化访问入口。"""
 
     root: Path
 
@@ -92,7 +92,7 @@ class DatasetLayout:
     def from_env(cls, override: str | os.PathLike[str] | None = None) -> "DatasetLayout":
         return cls(resolve_dataset_root(override))
 
-    # ---- read-only inputs -------------------------------------------------
+    # ---- 只读输入 ---------------------------------------------------------
     def fire_image(self, split: str, image_id: str) -> Path:
         return self.root / fire_image_rel(split, image_id)
 
@@ -121,7 +121,7 @@ class DatasetLayout:
     def input_files(self) -> tuple[Path, ...]:
         return tuple(self.root / rel for rel in EXPECTED_INPUT_FILES)
 
-    # ---- generated outputs (inside gitignored dataset/processed) ---------
+    # ---- 生成产物（位于被 git 忽略的 dataset/processed 内）-----------------
     @property
     def processed_dir(self) -> Path:
         return self.root / "processed"
@@ -147,7 +147,7 @@ class DatasetLayout:
         return self.processed_dir / "dl"
 
     def dl_cache_dir(self, image_size: int) -> Path:
-        """Cache directory of one training size, e.g. processed/dl/cache/size768."""
+        """某个训练尺寸对应的缓存目录，例如 processed/dl/cache/size768。"""
         if int(image_size) <= 0:
             raise ValueError(f"image_size must be positive, got {image_size!r}")
         return self.dl_dir / "cache" / f"size{int(image_size)}"
@@ -161,9 +161,9 @@ class DatasetLayout:
             raise ValueError(f"feature_class must be 'keypoint' or 'global', got {feature_class!r}")
         return self.traditional_dir / feature_class / variant
 
-    # ---- validation and helpers ------------------------------------------
+    # ---- 校验与辅助方法 ----------------------------------------------------
     def missing_inputs(self) -> list[str]:
-        """Return dataset-root-relative paths of missing inputs (empty = layout ok)."""
+        """返回缺失输入相对数据集根目录的路径列表（空列表表示结构完整）。"""
         missing: list[str] = []
         if not self.root.is_dir():
             missing.append(".")
@@ -177,7 +177,7 @@ class DatasetLayout:
         return missing
 
     def validate(self) -> None:
-        """Raise one clear error listing everything missing from the dataset."""
+        """抛出一个清晰错误，列出数据集中所有缺失项。"""
         if not self.root.is_dir():
             raise DatasetLayoutError(self._missing_message(["."]))
         missing = self.missing_inputs()
@@ -199,20 +199,20 @@ class DatasetLayout:
         return "\n".join(lines)
 
     def ensure_output_dirs(self) -> list[Path]:
-        """Create the processed/ output skeleton and return the created paths."""
+        """创建 processed/ 输出目录骨架并返回创建出的目录。"""
         dirs = [self.processed_dir, self.manifests_dir, self.dl_dir / "cache", self.traditional_dir]
         for directory in dirs:
             directory.mkdir(parents=True, exist_ok=True)
         return dirs
 
     def rel(self, path: str | os.PathLike[str]) -> str:
-        """Convert a path under the dataset root to a dataset-relative POSIX string."""
+        """把数据集根目录下的路径转换为相对数据集根目录的 POSIX 字符串。"""
         resolved = Path(path).resolve()
         relative = resolved.relative_to(self.root.resolve())
         return relative.as_posix()
 
     def abs(self, rel_path: str) -> Path:
-        """Resolve a dataset-root-relative POSIX path from a manifest."""
+        """把清单中的相对数据集根目录 POSIX 路径解析为绝对路径。"""
         return self.root / Path(*Path(rel_path).parts)
 
 

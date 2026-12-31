@@ -1,1 +1,1 @@
-"""Shared data-foundation helpers for both preprocessing pipelines."""
+"""两条预处理管线共用的数据底座辅助模块。"""

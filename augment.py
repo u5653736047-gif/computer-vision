@@ -1,4 +1,4 @@
-"""Light augmentation and controlled occlusion for preprocessed fundus images."""
+"""面向预处理后眼底图像的轻量数据增强与受控遮挡。"""
 
 from __future__ import annotations
 
@@ -28,12 +28,11 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class AugmentationSpec:
-    """One deterministic geometric + photometric augmentation.
+    """一组确定的几何与光度增强参数。
 
-    Geometry is applied first as one affine matrix (rotation about the image
-    centre, then scale, then translation). Photometric scaling uses 127.5 as
-    the mid-grey pivot and a final Gaussian blur is applied last. All
-    transformations operate on the 768x768 preprocessed arrays.
+    先以单个仿射矩阵完成几何变换（绕图像中心旋转、再缩放、再平移）。
+    光度缩放以 127.5 作为中灰支点，最后施加高斯模糊。所有变换均作用于
+    768×768 的预处理数组。
     """
 
     name: str = "identity"
@@ -46,9 +45,9 @@ class AugmentationSpec:
     blur_sigma: float = 0.0
 
 
-# Single-axis validation points plus two mild combined specs.  Translations
-# are 15 / 768 = 1.95% of the working image width.  Every planned value is
-# deliberately non-trivial so the plan is not a set of no-ops for 768 images.
+# 单轴验证点，另加两组轻度组合参数。平移量
+# 为 15 / 768 = 1.95% 的工作图宽度。每个计划值都刻意选得非平凡，
+# 确保这组参数在 768 图上是真正起作用的变换，而不是一组空操作。
 AUGMENTATION_PLAN: tuple[AugmentationSpec, ...] = (
     AugmentationSpec("rotation_minus_4", rotation_deg=-4.0),
     AugmentationSpec("rotation_plus_4", rotation_deg=4.0),
@@ -113,11 +112,10 @@ def _validate_spec(spec: AugmentationSpec) -> None:
 
 
 def build_affine_matrix(shape: Sequence[int], spec: AugmentationSpec) -> np.ndarray:
-    """Return the single 2x3 matrix used for rotation, scale and translation.
+    """返回同时包含旋转、缩放和平移的单个 2×3 仿射矩阵。
 
-    Positive rotation follows cv2.getRotationMatrix2D (counter-clockwise in
-    standard image coordinates); positive translation moves content right or
-    down.  Rotation and scale share the image centre ((w-1)/2, (h-1)/2).
+    正旋转角遵循 cv2.getRotationMatrix2D 约定（标准图像坐标系下逆时针）；
+    正平移量使内容向右或向下移动。旋转与缩放共用图像中心 ((w-1)/2, (h-1)/2)。
     """
     _validate_spec(spec)
     if len(shape) < 2:
@@ -177,10 +175,10 @@ def _warp_mask(mask: np.ndarray, matrix: np.ndarray, shape: tuple[int, int]) -> 
 
 
 def warp_binary_mask(mask: np.ndarray, spec: AugmentationSpec) -> np.ndarray:
-    """Warp a binary mask with the affine part of ``spec`` (nearest neighbour).
+    """用 ``spec`` 的仿射部分对二值掩码做最近邻变换。
 
-    Useful when a caller combines apply_augmentation with apply_occlusion and
-    needs the protected mask to follow the same geometric transformation.
+    适用于调用方把 apply_augmentation 与 apply_occlusion 组合使用、
+    需要受保护掩码跟随同一次几何变换的场景。
     """
     _validate_spec(spec)
     array = np.asarray(mask)
@@ -215,14 +213,13 @@ def _photometric_and_blur(image: np.ndarray, fov_mask: np.ndarray, spec: Augment
 
 
 def apply_augmentation(preprocessed: Mapping[str, Any], spec: AugmentationSpec) -> dict[str, Any]:
-    """Return an augmented copy of a preprocessed record without mutating it.
+    """返回预处理记录增强后的副本，不修改原记录。
 
-    ``enhanced`` (and, when present, ``green``) use linear-interpolated
-    affine warps; ``fov_mask`` and ``vessel_mask`` use nearest-neighbour warps
-    and remain binary.  Brightness/contrast and Gaussian blur are applied
-    after geometry and only inside the warped FOV.  Other keys are preserved,
-    and metadata gains an ``augmentation`` block containing the full spec and
-    affine matrix for traceability.
+    ``enhanced``（以及存在时的 ``green``）使用线性插值仿射变换；
+    ``fov_mask`` 与 ``vessel_mask`` 使用最近邻变换并保持二值。
+    亮度/对比度与高斯模糊在几何变换之后施加，且只在变换后的视野内生效。
+    其余键原样保留，metadata 增加一个 ``augmentation`` 块，记录完整的参数与
+    仿射矩阵以便追溯。
     """
     _validate_spec(spec)
     enhanced = _as_uint8_image(preprocessed["enhanced"], "enhanced")
@@ -299,7 +296,7 @@ def apply_augmentation(preprocessed: Mapping[str, Any], spec: AugmentationSpec) 
 
 
 # ---------------------------------------------------------------------------
-# Occlusion protection and placement
+# 遮挡保护与位置选择
 # ---------------------------------------------------------------------------
 
 OCCLUSION_LEVEL_RANGES: dict[str, tuple[float, float]] = {
@@ -312,7 +309,7 @@ OCCLUSION_ABSOLUTE_MAX_RATIO = 0.03
 
 @dataclass(frozen=True, slots=True)
 class ProtectionConfig:
-    """Conservative defaults chosen for the 768x768 working images."""
+    """针对 768×768 工作图像选用的保守默认参数。"""
 
     fov_border_px: int = 12
     density_window_px: int = 31
@@ -335,7 +332,7 @@ FIRE_NO_LANDMARKS = "fire_no_landmarks"
 
 @dataclass(frozen=True, slots=True)
 class ProtectionResult:
-    """Protected mask plus machine-readable provenance for occlusion metadata."""
+    """受保护掩码以及可机读的溯源信息，用于遮挡元数据。"""
 
     mask: np.ndarray
     fallback: str | None
@@ -344,7 +341,7 @@ class ProtectionResult:
 
 
 class OcclusionPlacementError(RuntimeError):
-    """Raised when no fully safe rectangle exists at the requested level."""
+    """在请求的遮挡级别下找不到完全安全的矩形时抛出。"""
 
 
 def _distance_inside_mask(fov: np.ndarray) -> np.ndarray:
@@ -369,7 +366,7 @@ def _dilate(mask: np.ndarray, radius: int) -> np.ndarray:
 
 
 def _skeletonize(mask: np.ndarray) -> np.ndarray:
-    """Small dependency-free Zhang-Suen skeletonization (vectorised)."""
+    """无额外依赖的轻量 Zhang-Suen 细化（骨架化）实现（向量化）。"""
     skeleton = (mask > 0).astype(np.uint8)
     if not skeleton.any():
         return skeleton
@@ -584,15 +581,13 @@ def make_protected_mask(
     *,
     config: ProtectionConfig = DEFAULT_PROTECTION_CONFIG,
 ) -> ProtectionResult:
-    """Build the forbidden area in 768x768 coordinates and record its provenance.
+    """在 768×768 坐标下构建禁放遮挡的区域并记录其溯源信息。
 
-    Vistel records must carry the odfovea landmarks (an ImageRecord or an
-    index-row mapping with optic_x0/... and fovea_x/y).  FIRE has no such
-    annotations, so it uses a conservative proxy fallback and is explicitly
-    labelled ``fallback='fire_no_landmarks'``.  In addition to landmarks, the
-    mask always combines a FOV border band, high local vessel density and
-    skeleton-bifurcation clusters.  The returned object's ``mask`` is the
-    uint8 protected mask and can be passed directly to apply_occlusion.
+    Vistel 记录必须携带 odfovea 关键点标注（ImageRecord，或带 optic_x0/...
+    与 fovea_x/y 的索引行字典）。FIRE 没有这类标注，因此使用保守的代理回退，
+    并明确标记为 ``fallback='fire_no_landmarks'``。除关键点外，该掩码始终
+    叠加视野边缘带、局部高血管密度区和骨架分叉点簇。返回对象的 ``mask``
+    是 uint8 受保护掩码，可直接传给 apply_occlusion。
     """
     enhanced = _as_uint8_image(preprocessed["enhanced"], "enhanced")
     shape = tuple(int(value) for value in enhanced.shape)
@@ -715,7 +710,7 @@ def make_protected_mask(
 
 
 # ---------------------------------------------------------------------------
-# Occlusion placement
+# 遮挡位置选择
 # ---------------------------------------------------------------------------
 
 _OCCLUSION_ASPECT_RATIOS: tuple[float, ...] = (1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 0.8, 0.667, 0.5, 0.4, 0.25)
@@ -811,8 +806,8 @@ def _choose_rectangle(
             chosen = int(rng.integers(0, rows.size))
             return int(columns[chosen]), int(rows[chosen]), int(candidate_width), int(candidate_height)
 
-    # Robust fallback: find one maximal all-safe rectangle, then pick a random
-    # subrectangle whose area is inside the allowed band.
+    # 稳健回退：先找一块最大的全安全矩形，再从中随机挑一个
+    # 面积落在允许区间内的子矩形。
     best_area, box = _largest_safe_rectangle(safe)
     if box is None or best_area < low_px:
         raise OcclusionPlacementError("no all-safe occlusion rectangle fits the allowed area band")
@@ -853,13 +848,12 @@ def apply_occlusion(
     *,
     fallback: str | None = None,
 ) -> dict[str, Any]:
-    """Apply one controlled, axis-aligned occlusion rectangle and return a new record.
+    """施加一个受控的轴对齐遮挡矩形，并返回一条新记录。
 
-    The rectangle is chosen from the area band for ``level_name`` (D014) and
-    is constrained to lie entirely in the FOV and outside protected_mask.
-    ``target_area_ratio`` is the requested ratio inside that band; if no exact
-    target-sized rectangle is available the search may pick another area from
-    the same band.  Placement is deterministic for (record, level, rng_seed).
+    矩形从 ``level_name`` 对应的面积区间（D014）中选取，并限制为完全落在
+    视野内且在 protected_mask 之外。``target_area_ratio`` 是区间内期望的
+    面积占比；若找不到恰好等于目标面积的矩形，搜索可在同一区间内换用其他
+    面积。对 (record, level, rng_seed) 而言位置选择是确定的。
     """
     enhanced = _as_uint8_image(preprocessed["enhanced"], "enhanced")
     shape = tuple(int(value) for value in enhanced.shape)
