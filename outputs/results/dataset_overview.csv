@@ -1,0 +1,7 @@
+﻿dataset,images,unique_files,eyes,gallery_ref_images,query_images,pairs_or_staff,partition,queries,query_eyes,gallery_images,gallery_eyes
+fire,268.0,124.0,42.0,134.0,134.0,134.0,,,,,
+fire,,,,,,,val,67.0,21.0,67.0,21.0
+fire,,,,,,,test,67.0,21.0,67.0,21.0
+vistel,198.0,198.0,40.0,158.0,40.0,40.0,,,,,
+vistel,,,,,,,val,20.0,20.0,79.0,20.0
+vistel,,,,,,,test,20.0,20.0,79.0,20.0

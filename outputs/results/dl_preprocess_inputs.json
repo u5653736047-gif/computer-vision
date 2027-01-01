@@ -1,0 +1,81 @@
+{
+ "processed_root": "F:\\计算机视觉实验作业\\dataset\\processed",
+ "variants": {
+  "team_kp1024": {
+   "spec": {
+    "source": "keypoint",
+    "long_side": 1024,
+    "channel": "enhanced",
+    "label": "团队关键点预处理 1024"
+   },
+   "dir": "F:\\计算机视觉实验作业\\dataset\\processed\\traditional\\keypoint\\green_clahe_long1024_clip2_grid8_m16_area",
+   "available": true
+  },
+  "team_dl640_green": {
+   "spec": {
+    "source": "dl_cache",
+    "image_size": 640,
+    "channel": "green_clahe",
+    "label": "团队 DL 缓存 640 绿通道"
+   },
+   "dir": "F:\\计算机视觉实验作业\\dataset\\processed\\dl\\cache\\size640",
+   "available": true
+  },
+  "team_dl640_rgb": {
+   "spec": {
+    "source": "dl_cache",
+    "image_size": 640,
+    "channel": "bgr",
+    "label": "团队 DL 缓存 640 彩色"
+   },
+   "dir": "F:\\计算机视觉实验作业\\dataset\\processed\\dl\\cache\\size640",
+   "available": true
+  }
+ },
+ "dl_stats": {
+  "counts": {
+   "images": 208,
+   "pixels": 66731667
+  },
+  "dataset": "all",
+  "ddof": 0,
+  "green_clahe": {
+   "mean": 0.3782469064338162,
+   "std": 0.12079508029903627
+  },
+  "image": {
+   "channel_order": "R,G,B",
+   "mean": [
+    0.6365709701212039,
+    0.3232585921388654,
+    0.20062325009296078
+   ],
+   "std": [
+    0.16571688376135815,
+    0.10653392686261862,
+    0.076900914540892
+   ]
+  },
+  "image_size": 640,
+  "notes": {
+   "normalization": "输出 tensor 时直接按 (x/255 - mean) / std 标准化；mean/std 已按 [0,1] 尺度给出",
+   "reuse": "val/test 与推理必须复用同一份 stats.json"
+  },
+  "scale": "[0, 1]（像素值先除以 255 再统计）",
+  "source": "确定性离线缓存（未做随机增强）；只在 fov_mask > 0 的像素上统计",
+  "split": "train"
+ },
+ "keypoint_long_side": 1024,
+ "dl_cache_size": 640,
+ "method_plan": {
+  "xfeat": [
+   "team_kp1024",
+   "team_dl640_green",
+   "team_dl640_rgb"
+  ],
+  "sift": [
+   "team_kp1024",
+   "team_dl640_green"
+  ]
+ }
+}

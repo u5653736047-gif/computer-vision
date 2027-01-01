@@ -1,0 +1,43 @@
+{
+ "splits_sha256_ok": true,
+ "datasets": {
+  "fire": {
+   "eye_overlap": 0,
+   "staff_overlap": null,
+   "md5_cross_partition": 0,
+   "val_queries": 67,
+   "val_query_eyes": 21,
+   "val_gallery": 67,
+   "val_gallery_eyes": 21,
+   "val_query_gallery_id_overlap": 0,
+   "val_query_gallery_md5_overlap": 10,
+   "val_queries_with_exact_dup_in_gallery": 31,
+   "test_queries": 67,
+   "test_query_eyes": 21,
+   "test_gallery": 67,
+   "test_gallery_eyes": 21,
+   "test_query_gallery_id_overlap": 0,
+   "test_query_gallery_md5_overlap": 14,
+   "test_queries_with_exact_dup_in_gallery": 18
+  },
+  "vistel": {
+   "eye_overlap": 0,
+   "staff_overlap": 0,
+   "md5_cross_partition": 0,
+   "val_queries": 20,
+   "val_query_eyes": 20,
+   "val_gallery": 79,
+   "val_gallery_eyes": 20,
+   "val_query_gallery_id_overlap": 0,
+   "val_query_gallery_md5_overlap": 0,
+   "val_queries_with_exact_dup_in_gallery": 0,
+   "test_queries": 20,
+   "test_query_eyes": 20,
+   "test_gallery": 79,
+   "test_gallery_eyes": 20,
+   "test_query_gallery_id_overlap": 0,
+   "test_query_gallery_md5_overlap": 0,
+   "test_queries_with_exact_dup_in_gallery": 0
+  }
+ }
+}

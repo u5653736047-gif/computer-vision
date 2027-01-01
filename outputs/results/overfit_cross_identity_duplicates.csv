@@ -1,0 +1,8 @@
+﻿dataset,query_id,gallery_id,query_eye,gallery_eye,inliers
+fire,fire:P06_2,fire:P33_1,fire:FIRE_EYE_10,fire:FIRE_EYE_26,1775
+fire,fire:P07_2,fire:P33_1,fire:FIRE_EYE_10,fire:FIRE_EYE_26,456
+fire,fire:P33_2,fire:P06_1,fire:FIRE_EYE_26,fire:FIRE_EYE_10,2257
+fire,fire:P33_2,fire:P07_1,fire:FIRE_EYE_26,fire:FIRE_EYE_10,2256
+fire,fire:S69_2,fire:P33_1,fire:FIRE_EYE_10,fire:FIRE_EYE_26,456
+fire,fire:S70_2,fire:P33_1,fire:FIRE_EYE_10,fire:FIRE_EYE_26,1775
+fire,fire:S71_2,fire:P33_1,fire:FIRE_EYE_10,fire:FIRE_EYE_26,456

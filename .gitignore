@@ -4,3 +4,12 @@
 # Python
 __pycache__/
 *.py[cod]
+
+# Large generated artifacts (kept locally; key tables/figures are tracked)
+/outputs/features/
+/outputs/scores/
+/outputs/logs/
+/outputs/cache/
+/outputs/error_cases/
+/outputs/report_build/
+/outputs/unified_eval/similarities/

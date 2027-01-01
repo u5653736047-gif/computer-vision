@@ -1,0 +1,5 @@
+﻿budget,strategy,genuine_median,genuine_min,genuine_mean,impostor_median,impostor_max,impostor_mean,margin_min_g_max_i,genuine_median_good,n_genuine,n_impostor
+500,mnn,228.0,19,176.16417910447763,6.0,18,7.295,1,300.0,67,200
+1000,mnn,419.0,59,334.1940298507463,8.0,22,9.66,37,609.0,67,200
+2000,mnn,802.0,105,622.4328358208955,11.0,32,13.7,73,1172.0,67,200
+3000,mnn,1209.0,125,906.7462686567164,13.0,49,16.955,76,1727.0,67,200

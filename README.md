@@ -102,3 +102,74 @@ dataset/                                   # DATASET_ROOT，本地目录，不�
 - `manifest.csv` 中的路径都是相对 `DATASET_ROOT` 的 POSIX 路径，不写绝对路径；根目录默认取 `大作业/dataset`，可用环境变量 `FUNDUS_DATASET_ROOT` 或 `--dataset-root` 覆盖。
 - train/val 不落盘成目录，只存在于 `splits.json` 与 `manifest.csv` 的 `split` 列；`test` 冻结，不参与任何训练、增强或统计量计算。
 - 仓库路径含中文，后续读写图统一用 `np.fromfile`/`cv2.imdecode`、`cv2.imencode`/`tofile`（或 Pillow），不要直接对中文路径调用 `cv2.imread`/`cv2.imwrite`。
+
+## 眼底视网膜身份认证实验代码（`fundus_auth/` + `scripts/`）
+
+与小组成员 `preprocess/` 并行的独立实现：在 FIRE / Vistel 上完成关键点（RootSIFT、SIFT-L2、ORB、深度学习 XFeat）与全局特征（HOG、HSV 颜色直方图、LBP、Gabor）两种槽位的身份认证对比，包含统一冻结划分、验证集阈值调优、错判分析、鲁棒性实验与防过拟合核查。数据根目录默认 `F:/计算机视觉实验作业/dataset`（可用 `FUNDUS_DATA_ROOT` 覆盖），输出统一写入 `outputs/`。
+
+```
+fundus_auth/          # config / io_utils / dataset / splits / preprocess
+                      # features_keypoint / features_deep(XFeat) / features_global / evaluate
+                      # preprocess_team(读取 preprocess/ 产物) / features_dl_team(团队预处理上的深度关键点)
+models/xfeat.onnx     # XFeat(CVPR 2024) ONNX 权重 2.79 MB，来源与 SHA-256 见 models/README.md
+scripts/
+  01_build_index_and_splits.py   索引 + 冻结划分（seed 2026）
+  02_run_keypoint.py             RootSIFT / SIFT-L2 / ORB / xfeat 评分矩阵
+  03_run_global.py               HOG / HSV / LBP / Gabor 评分矩阵
+  04_evaluate.py [--fusion]      统一评测、Youden 阈值调优、融合
+  05_robustness.py               RootSIFT + HOG 的 augment.py 增强鲁棒性
+  06_error_analysis.py           四类决策结果、FIRE 重复图诊断、错例拼图
+  07_figures.py                  报告图表
+  08_case_study.py               错判案例匹配可视化
+  09_xfeat_ablation.py           XFeat 匹配策略 / 关键点预算 / 提取耗时消融
+  10_xfeat_robustness.py         XFeat 增强鲁棒性（Vistel test）
+  11_build_full_scores.py        全对分数矩阵（val/test 块复用 + 补算交叉块）
+  12_overfit_guard.py            防过拟合核查 A-G（泄漏、阈值、重划分 CV、bootstrap、McNemar 等）
+  13_dl_keypoint_preprocess.py   深度关键点接入团队 preprocess/ 产物：XFeat/RootSIFT 跨预处理对比
+  14_unified_eval.py             导出标准相似度文件并调用 evaluation/ 统一评测（--build-full 补全团队输入全对矩阵）
+  15_unified_eval_audit.py       统一评测标签审计（FIRE pair 标签 vs 按眼诊断）与 ZNORM 分数标定调优
+```
+
+```bash
+python scripts/02_run_keypoint.py --dataset fire vistel --method xfeat --partitions val test
+python scripts/04_evaluate.py --fusion
+python scripts/09_xfeat_ablation.py
+python scripts/10_xfeat_robustness.py
+python scripts/11_build_full_scores.py
+python scripts/12_overfit_guard.py
+python scripts/13_dl_keypoint_preprocess.py --prepare --jobs 4   # 先跑队友预处理，再对比
+python scripts/14_unified_eval.py --build-full --methods xfeat_team sift_team --jobs 12
+python scripts/14_unified_eval.py --export --evaluate --collect
+python scripts/15_unified_eval_audit.py --audit --tune
+```
+
+XFeat 由 OpenCV 5.1 的 `cv2.XFeat_createFromMemory` 在 CPU 上推理（无需 PyTorch / GPU）：输入 640×640、上限 3000 关键点、`scoreThreshold=0`，描述子 L2 归一化后用余弦互近邻（MNN）匹配，再以与 SIFT 相同的 RANSAC 相似变换内点数作为分数。
+
+### 深度关键点接入团队统一预处理（`scripts/13_dl_keypoint_preprocess.py`）
+
+`preprocess_team.py` 只读不写地接入 `preprocess/` 的产物，使深度关键点与其它算法使用同一套 FOV 掩码、视野外接框裁剪、缩放与 CLAHE：
+
+| 输入变体 | 来源 | 内容 |
+| --- | --- | --- |
+| `team_kp1024` | `preprocess/traditional/01_prepare_keypoint.py` | 绿通道 + CLAHE，长边 1024，FOV 外置 0 |
+| `team_dl640_green` | `preprocess/dl/01_build_cache.py --image-size 640` | DL 缓存 `green_clahe`，640×640，FOV 掩码 |
+| `team_dl640_rgb` | 同上 | DL 缓存 `image`（RGB→BGR），640×640，FOV 掩码 |
+
+640 是 XFeat 原生输入尺寸；`--prepare` 会按顺序调用队友的 `manifest.py`、`audit.py`、`01_prepare_keypoint.py`、`01_build_cache.py --image-size 640`、`02_compute_stats.py --image-size 640`。XFeat 在三个变体上各跑一遍，RootSIFT 在 `team_kp1024` 与 `team_dl640_green` 上各跑一遍作为同输入对照，评测协议（冻结划分、验证集 Youden 阈值、测试集冻结评估）与第 04 步完全一致，结果写入 `outputs/results/dl_preprocess_ablation.csv` 与 `dl_preprocess_comparison_test.csv`。
+
+### 团队统一评测框架（`evaluation/`）下的复核与调优（`scripts/14`、`scripts/15`）
+
+仓库同步到 `71b21d2` 后新增了队友的统一评测包 `evaluation/`（`python -m evaluation`）：图库为 `manifest.csv` 全部 `reference` 行（train + val），查询为全部 `test` 行，身份标签用 `group_id`，报告 group-level / image-level Top-k、mAP 以及成对验证 AUC、EER、TAR@FAR。`scripts/14_unified_eval.py` 把我们的分数矩阵转成标准相似度文件（`outputs/unified_eval/similarities/<method>/{FIRE,Vistel}.npz`）并原样调用该评测器；`scripts/15_unified_eval_audit.py` 负责标签口径审计与分数标定调优。
+
+**团队输入 + XFeat 的统一评测结果（`xfeat_team`，`team_kp1024` 预处理）**：
+
+| 数据集 | group Top-1 | Top-5 | mAP | AUC | EER | TAR@FAR 1% | TAR@FAR 5% |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| FIRE（官方 pair 标签） | 0.2612 | 0.6940 | 0.4495 | 0.9384 | 0.0848 | 0.0299 | 0.2985 |
+| Vistel | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.0000 | 1.0000 | 1.0000 |
+
+FIRE 上所有关键点方法的官方 Top-1 都只有 26%–31%（全局特征 8%–12%），原因不在检索失败：FIRE 的 `group_id` 是图像对名（A01…A134），但 134 张查询中有 49 张与参考图库中**另一对**的参考图逐字节相同（MD5 相同），同眼不同对的参考图也会排在自身对参考图前面；内容算法必然把相同图像排第一，因此这些查询在 pair 标签下不可能 Top-1 正确。用同一评测器的指标函数按眼身份重算（仅诊断）：XFeat（团队输入）Top-1 0.9925、mAP 0.9963、AUC 0.9997、EER 0.0006、TAR@FAR 均为 1.0；全局特征 Top-1 仅 0.62–0.70、AUC 0.79–0.92。Vistel 标签本身是眼，无需诊断，关键点方法全部 1.000。
+
+**选择性调优：逐查询 Z-score 标定（ZNORM）**。统一评测把不同查询的成对分数放在同一阈值下算 AUC / EER / TAR@FAR，而内点数的量纲随图像质量与关键点分布变化。`z = (s - mean_row) / std_row` 在每行内严格单调，不改变 group/image Top-k 与 mAP；对 `xfeat_team` 的结果：FIRE AUC 0.9384→0.9746、EER 0.0848→0.0811、TAR@FAR 1% 0.0299→0.4701、5% 0.2985→0.7612；Vistel AUC 1.0000→0.9996、EER 0→0.0118（几乎无损）。校准后的相似度在 `similarities/xfeat_team_znorm/`，报告在 `reports/xfeat_team_znorm.json`。
+
+产物：`outputs/results/unified_eval_summary.csv`、`unified_eval_audit.csv`、`unified_eval_tuning.csv`，`outputs/unified_eval/similarities/` 与 `reports/`，`outputs/scores/{ds}__team__team_kp1024__{xfeat,sift}__full.npz`。复现需设置 `FUNDUS_DATASET_ROOT` 指向本地 `dataset/`（或给 `evaluation` 传 `--dataset-root`）。
