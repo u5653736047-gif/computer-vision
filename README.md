@@ -20,7 +20,21 @@ Licensed under the [MIT License](LICENSE).
 - 常用参数：`--dataset FIRE|Vistel`、`--source-split reference|test`、`--limit N`（只跑前 N 张），其余见各脚本 `--help`。
 - 产物全部写入 `dataset/processed/`（被 git 忽略）；同名输出目录参数不一致会报错，不覆盖。
 - `stats.json` 默认是 FIRE + Vistel 混合训练集统计；只训练单数据集时加 `--dataset`，会写入 `stats_<dataset>.json`。
-- 尚未实现：在线数据增强 `preprocess/dl/03_augment.py`，以及 `02_prepare_global.py` 的 LAB/HSV 模式；标注解析、坐标换算与评测由算法组负责。
+- 尚未实现：在线数据增强 `preprocess/dl/03_augment.py`，以及 `02_prepare_global.py` 的 LAB/HSV 模式；标注解析、坐标换算由算法组负责，闭集身份识别评测框架见 `evaluation/README.md`。
+
+## 闭集身份识别评测
+
+`evaluation/` 用于评测“在参考图库中识别测试图身份”的闭集检索/匹配：
+图库取全部 `reference`（train + val），查询取 `test`，按 `group_id` 判定是否匹配。
+目前提供随机 mock 方法和标准相似度文件接入；三种识别算法实现后只需输出
+相似度文件或实现接口，评测器不需要改。
+
+```bash
+../.venv/Scripts/python.exe -m evaluation --method mock --dataset all
+../.venv/Scripts/python.exe -m evaluation --method file --similarities-dir similarities --method-name method_a
+```
+
+指标、文件格式与接口说明见 [evaluation/README.md](evaluation/README.md)。
 
 ## 数据集目录结构
 
