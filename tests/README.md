@@ -10,7 +10,7 @@
 python -m pytest tests -q
 ```
 
-依赖：`pytest`、`numpy`、`Pillow`、`opencv-python`。测试所需的图片由 `tests/_support.py` 现场生成，不需要真实 FIRE/Vistel 数据集，也不联网。需要 OpenCV 的用例在缺少 OpenCV 时会自动跳过。
+依赖：`pytest`、`numpy`、`Pillow`、`opencv-python`、`scipy`、`scikit-image`。测试所需的图片由 `tests/_support.py` 现场生成，不需要真实 FIRE/Vistel 数据集，也不联网。需要 OpenCV 的用例在缺少 OpenCV 时会自动跳过。
 
 ## 测试文件
 
@@ -33,6 +33,8 @@ python -m pytest tests -q
 | `test_evaluation_methods.py` | 标准相似度文件读写、mock/file 方法适配器 |
 | `test_evaluation_runner.py` | 评测报告结构与指标计算 |
 | `test_evaluation_cli.py` | 评测命令行 |
+| `test_evaluation_protocols.py` | eye 身份合并、dedup 图库与 CLI 协议记录 |
+| `test_methods_keypoint.py` | 关键点方法：RootSIFT、匹配打分、血管骨架、预处理数据读取、评测接入与 CLI |
 
 ## 说明
 

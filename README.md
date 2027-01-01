@@ -6,7 +6,7 @@ Licensed under the [MIT License](LICENSE).
 
 预处理脚本位于 `preprocess/`，分三部分：`common/`（路径、清单、读图、视野掩码、血管图、几何参数与输出规范）、`traditional/`（传统特征管线的确定性预处理）、`dl/`（深度学习管线的离线缓存与训练集统计）。设计说明见 `数据预处理方案.md`。
 
-运行环境：需要 numpy、Pillow、OpenCV 的 Python；本机使用 `../.venv/Scripts/python.exe`（系统默认 `python` 未安装 cv2）。以下命令在 `大作业/` 目录下执行：
+运行环境：需要 numpy、Pillow、OpenCV 的 Python（关键点 M2 另需 scipy、scikit-image）；本机使用 `../.venv/Scripts/python.exe`（系统默认 `python` 未安装 cv2）。以下命令在 `大作业/` 目录下执行：
 
 ```
 ../.venv/Scripts/python.exe preprocess/common/manifest.py          # 生成 manifest.csv 与 splits.json
@@ -34,7 +34,19 @@ Licensed under the [MIT License](LICENSE).
 ../.venv/Scripts/python.exe -m evaluation --method file --similarities-dir similarities --method-name method_a
 ```
 
-指标、文件格式与接口说明见 [evaluation/README.md](evaluation/README.md)。
+指标、文件格式与接口说明见 [evaluation/README.md](evaluation/README.md)。`evaluation` 支持可选的 `--identity manifest|eye` 与 `--gallery full|dedup` 口径，默认 `manifest` / `full` 保持原始 group_id 口径；FIRE 存在同一张图片出现在多个 pair ID 下的情况，详见 `evaluation/README.md` 与 `methods/keypoint/README.md`。
+
+## 关键点匹配方法
+
+`methods/keypoint/` 实现传统关键点方案：M1（SIFT 关键点）与 M2（血管骨架关键点）。输入使用 `preprocess/traditional/01_prepare_keypoint.py` 的预处理产物（不再直接读原始彩照、不重复做 FOV/CLAHE），按统一评测框架输出标准相似度 NPZ 文件；结构与参数见 [methods/keypoint/README.md](methods/keypoint/README.md)。
+
+```bash
+../.venv/Scripts/python.exe -m methods.keypoint extract --method m1 --dataset all
+../.venv/Scripts/python.exe -m methods.keypoint score --method m1 --dataset all --similarities-dir similarities --identity eye --gallery dedup
+../.venv/Scripts/python.exe -m evaluation --method file --similarities-dir similarities --method-name keypoint_m1 --identity eye --gallery dedup
+```
+
+FIRE 的 134 个 pair 共 268 行图片，按文件字节去重后只有 124 张唯一图片，按眼等价组合并后为 42 只眼；49/134 张测试图在参考图库中存在字节完全相同的副本，`--gallery dedup` 会移除 50 张参考图（134→84）。对 FIRE 建议在 `score` 与 `evaluation` 同时加 `--identity eye --gallery dedup`。
 
 ## 数据集目录结构
 
