@@ -12,6 +12,23 @@
 - **闭集约束**：每张测试图的 `group_id` 必须能在参考图库中找到；否则评测报错。
 - **数据集**：FIRE 与 Vistel 分开评测，默认两个都测。
 
+### 身份口径与图库口径
+
+默认 `--identity manifest --gallery full` 直接使用 manifest 的 `group_id` 与全部参考图。
+另外提供两个可选口径，用于处理 FIRE 同一张图片出现在多个 pair 下的情况：
+
+- `--identity eye`：把字节完全相同的图片所连接的 `group_id` 合并成同一只眼，
+  合并后标签取组内字典序最小的原 `group_id`；
+- `--gallery dedup`：从图库中移除与任意测试图字节相同的参考图，避免靠完全相同
+  的副本直接拿到满分；若移除后某测试图身份没有参考图，会按闭集校验报错。
+
+FIRE 实测：134 个 pair 共 268 行图片，按文件字节去重后只有 124 张唯一图片，
+按字节去重合并后为 42 只眼；49/134 张测试图在参考图库中存在字节完全相同的
+参考图（属于其他 pair ID），`--gallery dedup` 会移除 50 张参考图（134→84）。
+不处理时，严格 `manifest` 口径下这些测试图即使方法正确也会被判错，因此 FIRE
+建议使用 `--identity eye --gallery dedup`，并可同时报告 `--identity eye --gallery full`
+对照。Vistel 没有重复图片，两种口径结果一致。
+
 ## 指标
 
 检索指标：
@@ -55,6 +72,8 @@ python -m evaluation --method file --similarities-dir similarities --method-name
 |---|---|
 | `--dataset-root` | 数据集根目录；默认由 `DatasetLayout` 解析 |
 | `--dataset all\|FIRE\|Vistel` | 评测哪些数据集，默认 `all` |
+| `--identity manifest\|eye` | 身份口径：原 group_id 或按字节相同图片合并的眼等价组，默认 `manifest` |
+| `--gallery full\|dedup` | 图库口径：全部参考图或去掉与测试图字节相同的参考图，默认 `full` |
 | `--method mock\|file` | 内置方法；三种实际算法通过 `file` 接入 |
 | `--similarities-dir` | `--method file` 的相似度文件目录 |
 | `--method-name` | 写入报告的方法名；file 模式默认取目录名 |

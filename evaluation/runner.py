@@ -65,9 +65,12 @@ def evaluate_dataset(
     dataset: str,
     method: SimilarityMethod,
     metric_config: MetricConfig = DEFAULT_METRIC_CONFIG,
+    *,
+    identity: str = "manifest",
+    gallery: str = "full",
 ) -> dict[str, Any]:
-    """评测一个数据集（图库=全部 reference，查询=test）。"""
-    split = load_evaluation_split(layout, dataset)
+    """评测一个数据集（图库=reference，查询=test）。"""
+    split = load_evaluation_split(layout, dataset, identity=identity, gallery=gallery)
     return _evaluate_split(split, method, metric_config)
 
 
@@ -76,22 +79,39 @@ def evaluate_all(
     method: SimilarityMethod,
     datasets: Iterable[str] | None = None,
     metric_config: MetricConfig = DEFAULT_METRIC_CONFIG,
+    *,
+    identity: str = "manifest",
+    gallery: str = "full",
 ) -> dict[str, Any]:
     """评测一个或多个数据集并返回可直接写 JSON 的报告。"""
     selected = normalize_datasets(datasets)
     dataset_reports = {
-        dataset: evaluate_dataset(layout, dataset, method, metric_config)
+        dataset: evaluate_dataset(
+            layout, dataset, method, metric_config, identity=identity, gallery=gallery
+        )
         for dataset in selected
     }
+    gallery_note = (
+        "all reference rows (train + val)"
+        if gallery == "full"
+        else "reference rows excluding images identical to any query"
+    )
+    identity_note = (
+        "manifest group_id"
+        if identity == "manifest"
+        else "group_id merged across byte-identical images (eye-equivalence)"
+    )
     return {
         "schema_version": 1,
         "task": "closed_set_identification",
         "method": _method_name(method),
         "protocol": {
-            "gallery": "all reference rows (train + val)",
+            "gallery": gallery_note,
+            "gallery_mode": gallery,
             "queries": "test rows",
             "score_direction": "higher_is_more_similar",
-            "identity_label": "group_id",
+            "identity_label": identity_note,
+            "identity_mode": identity,
             "group_aggregation": metric_config.group_aggregation,
             "group_aggregation_note": (
                 "group-level ranking aggregates reference scores of one identity; "

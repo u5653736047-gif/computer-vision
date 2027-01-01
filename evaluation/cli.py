@@ -50,6 +50,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--dataset-root", default=None, help="数据集根目录；默认按仓库约定或 FUNDUS_DATASET_ROOT")
     parser.add_argument("--dataset", choices=("all", "FIRE", "Vistel"), default="all")
+    parser.add_argument(
+        "--identity",
+        choices=("manifest", "eye"),
+        default="manifest",
+        help="身份口径：manifest 直接用 group_id；eye 合并共享字节相同图片的 group_id（FIRE 建议用 eye）",
+    )
+    parser.add_argument(
+        "--gallery",
+        choices=("full", "dedup"),
+        default="full",
+        help="图库口径：full 用全部 reference；dedup 移除与任意测试图字节相同的参考图（FIRE 建议用 dedup）",
+    )
     parser.add_argument("--method", choices=("mock", "file"), default="mock", help="mock 用于流程自测；file 读取预计算相似度")
     parser.add_argument("--similarities-dir", default=None, help="--method file 时的相似度文件目录")
     parser.add_argument("--method-name", default=None, help="报告中显示的方法名，默认 mock 或目录名")
@@ -84,7 +96,24 @@ def main(argv: list[str] | None = None) -> int:
         )
         layout = DatasetLayout.from_env(args.dataset_root)
         datasets = None if args.dataset == "all" else (args.dataset,)
-        report = evaluate_all(layout, method, datasets, metric_config)
+        if (
+            (datasets is None or "FIRE" in datasets)
+            and args.identity == "manifest"
+            and args.gallery == "full"
+        ):
+            print(
+                "warning: FIRE has duplicate images across pair IDs; use "
+                "--identity eye --gallery dedup for meaningful metrics",
+                file=sys.stderr,
+            )
+        report = evaluate_all(
+            layout,
+            method,
+            datasets,
+            metric_config,
+            identity=args.identity,
+            gallery=args.gallery,
+        )
     except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
